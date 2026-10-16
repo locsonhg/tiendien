@@ -1,0 +1,9 @@
+.local/
+.artifacts/
+node_modules/
+*.log
+.env
+.env.*
+!.env.example
+/outputs/
+/*.jpg

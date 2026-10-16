@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#224f3b">
+    <title>Vào nhà — Chia Điện</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/login.css">
+    <script type="module" src="/login.mjs"></script>
+  </head>
+  <body class="login-page">
+    <div class="login-shell">
+      <a class="brand login-brand" href="/login" aria-label="Chia Điện"><span class="brand-icon">ϟ</span> chiađiện<span class="brand-dot">.</span></a>
+      <main class="login-card">
+        <div class="login-lock" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/></svg>
+        </div>
+        <p class="eyebrow">KHÔNG GIAN CHUNG CỦA HAI NHÀ</p>
+        <h1>Chào bạn,<br><span>nhập mã để vào nhé.</span></h1>
+        <p class="login-intro">Một mã truy cập chung để xem, tính và lưu<br>tiền điện của hai nhà.</p>
+        <form id="login-form">
+          <label for="pin">Mã truy cập 6 chữ số</label>
+          <div class="pin-wrap">
+            <input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="current-password" placeholder="••••••" aria-describedby="pin-help" required autofocus>
+            <button id="toggle-pin" type="button" aria-label="Hiện mã truy cập" aria-pressed="false">Hiện</button>
+          </div>
+          <p id="pin-help" class="pin-help">Nhập đủ 6 chữ số, bao gồm cả số 0 ở đầu.</p>
+          <p class="form-error" id="login-error" role="alert" hidden></p>
+          <button class="button button-primary login-submit" id="login-submit" type="submit" disabled>Vào Chia Điện <span aria-hidden="true">↗</span></button>
+        </form>
+        <div class="login-footnote"><span class="status-dot"></span> Phiên truy cập được giữ tối đa 12 giờ trên trình duyệt này.</div>
+      </main>
+      <p class="login-caption">Chung công tơ. Rõ từng đồng.</p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#204c3b">
+    <title>Chia Điện — Hai nhà, một hóa đơn</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./app.mjs"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="Chia Điện, trang chủ"><span class="brand-icon">ϟ</span> chiađiện<span class="brand-dot">.</span></a>
+      <div class="header-note"><span class="status-dot"></span> Hai nhà, một hóa đơn</div>
+      <div class="header-actions"><button type="button" id="print" class="button button-small">↗ In kết quả</button><button type="button" id="logout" class="button button-small">Đăng xuất</button></div>
+    </header>
+    <main>
+      <section class="intro">
+        <div>
+          <p class="eyebrow">CÔNG CỤ CHIA TIỀN ĐIỆN CHO 2 HỘ</p>
+          <h1>Chung công tơ.<br><span>Rõ từng đồng.</span></h1>
+          <p class="intro-copy">Nhập số điện, chia đều từng bậc. Tiền hao hụt và thuế<br class="desktop-break"> được tính rõ ràng để hai nhà cùng yên tâm.</p>
+          <a class="guide-link" href="#huong-dan">Cách tính &amp; hướng dẫn sử dụng <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="meter-art" aria-hidden="true">
+          <div class="art-caption">MỘT HÓA ĐƠN · HAI PHẦN RÕ RÀNG</div>
+          <div class="meter-screen"><span>0</span><span>0</span><span>2</span><span>5</span><span>0</span><small>kWh</small></div>
+          <div class="art-bottom"><span>NHÀ A <b>↗</b></span><span class="art-wire"></span><span>NHÀ B <b>↗</b></span></div>
+        </div>
+      </section>
+
+      <div class="workspace">
+        <section class="input-panel" aria-labelledby="input-title">
+          <div class="section-heading"><h2 id="input-title"><span class="step">01</span> Thông tin kỳ điện</h2><span class="autosave">Lưu trên máy này</span></div>
+          <form id="calculator" novalidate>
+            <div class="period-fields">
+              <label>Kỳ thanh toán<input id="period" name="period" type="month" required></label>
+              <label>Ghi chú kỳ điện<input id="note" name="note" placeholder="Ví dụ: Phòng trọ ngõ 12" maxlength="120"></label>
+            </div>
+            <div class="house-grid">
+              <fieldset class="house house-a">
+                <legend><span class="house-symbol">A</span> Nhà A</legend>
+                <label>Tên hộ / người thanh toán<input id="nameA" name="nameA" placeholder="Nhập tên nhà A" maxlength="60"></label>
+                <label class="entry-mode-label" for="modeA">Cách nhập số điện</label>
+                <select class="entry-mode" id="modeA" name="modeA" aria-label="Cách nhập số điện nhà A">
+                  <option value="direct">Nhập điện tiêu thụ (kWh)</option>
+                  <option value="readings">Nhập chỉ số tháng trước / tháng này</option>
+                </select>
+                <div class="meter-reading-fields" id="readingsA" hidden>
+                  <label for="previousA">Chỉ số tháng trước<div class="unit-input"><input id="previousA" name="previousA" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" placeholder="Ví dụ: 1150" disabled><span>kWh</span></div></label>
+                  <label for="currentA">Chỉ số tháng này<div class="unit-input"><input id="currentA" name="currentA" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" placeholder="Ví dụ: 1195" disabled><span>kWh</span></div></label>
+                </div>
+                <label>Điện năng tiêu thụ<div class="unit-input"><input id="usageA" name="usageA" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" placeholder="0" required><span>kWh</span></div></label>
+                <p class="reading-formula" id="reading-formulaA" hidden aria-live="polite"></p>
+              </fieldset>
+              <fieldset class="house house-b">
+                <legend><span class="house-symbol">B</span> Nhà B</legend>
+                <label>Tên hộ / người thanh toán<input id="nameB" name="nameB" placeholder="Nhập tên nhà B" maxlength="60"></label>
+                <label class="entry-mode-label" for="modeB">Cách nhập số điện</label>
+                <select class="entry-mode" id="modeB" name="modeB" aria-label="Cách nhập số điện nhà B">
+                  <option value="direct">Nhập điện tiêu thụ (kWh)</option>
+                  <option value="readings">Nhập chỉ số tháng trước / tháng này</option>
+                </select>
+                <div class="meter-reading-fields" id="readingsB" hidden>
+                  <label for="previousB">Chỉ số tháng trước<div class="unit-input"><input id="previousB" name="previousB" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" placeholder="Ví dụ: 2080" disabled><span>kWh</span></div></label>
+                  <label for="currentB">Chỉ số tháng này<div class="unit-input"><input id="currentB" name="currentB" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" placeholder="Ví dụ: 2145" disabled><span>kWh</span></div></label>
+                </div>
+                <label>Điện năng tiêu thụ<div class="unit-input"><input id="usageB" name="usageB" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" placeholder="0" required><span>kWh</span></div></label>
+                <p class="reading-formula" id="reading-formulaB" hidden aria-live="polite"></p>
+              </fieldset>
+            </div>
+            <div class="total-meter">
+              <div><label for="meter">Điện năng công tơ tổng <span class="optional">Không bắt buộc</span></label><p>Nhập số kWh cùng kỳ trên hóa đơn để tính điện chênh lệch.</p></div>
+              <div class="unit-input"><input id="meter" name="meter" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" placeholder="Chưa có" aria-label="Điện năng công tơ tổng"><span>kWh</span></div>
+            </div>
+            <p class="form-error" id="error" role="alert" hidden></p>
+            <div class="form-actions"><button class="button button-primary" type="submit">Tính tiền điện <span>↗</span></button><button class="button button-plain" id="example" type="button">Thử số liệu mẫu</button></div>
+          </form>
+          <div class="rules"><span class="info-icon">i</span><p><strong>Một cách chia, nhất quán.</strong> Mỗi bậc chia đều cho hai nhà; phần chưa dùng hết chuyển cho nhà còn lại. Điện chênh lệch tính sau điện riêng và chia đôi tiền.</p></div>
+        </section>
+
+        <aside class="result-panel" aria-labelledby="result-title">
+          <div class="result-top"><p class="eyebrow">KẾT QUẢ TÍNH TOÁN</p><span class="vat-badge">VAT 8%</span></div>
+          <h2 id="result-title">Tổng tiền cần trả</h2>
+          <div class="grand-total"><span id="total">—</span><small>đ</small></div>
+          <p class="result-caption" id="result-caption">Nhập số điện của hai nhà để bắt đầu.</p>
+          <div class="result-houses">
+            <div><span class="result-label"><i class="dot dot-a"></i><span id="result-name-a">Nhà A</span></span><strong id="a-total">—</strong></div>
+            <div><span class="result-label"><i class="dot dot-b"></i><span id="result-name-b">Nhà B</span></span><strong id="b-total">—</strong></div>
+          </div>
+          <div class="breakdown">
+            <div><span>Điện riêng hai nhà</span><strong id="private-cost">—</strong></div>
+            <div><span>Điện chênh lệch <small id="loss-kwh"></small></span><strong id="loss-cost">—</strong></div>
+            <div><span>Thuế VAT (8%)</span><strong id="tax">—</strong></div>
+          </div>
+          <p class="reconcile" id="reconcile">Tiền mỗi nhà đã bao gồm ½ tiền chênh lệch và VAT.</p>
+        </aside>
+      </div>
+
+      <section class="details-panel">
+        <div class="section-heading"><h2><span class="step">02</span> Chi tiết theo bậc điện</h2><span class="tariff-badge">Định mức 2 hộ</span></div>
+        <p class="details-copy">Mỗi bậc hiển thị số kWh và thành tiền = kWh × đơn giá, <strong>chưa gồm VAT</strong>. Phần cuối bảng cộng tiền chênh lệch chia đôi và VAT 8% để ra số phải trả.</p>
+        <div class="table-wrap">
+          <table aria-label="Số điện và thành tiền từng bậc">
+            <thead><tr><th>Bậc điện</th><th>Định mức</th><th>Đơn giá / kWh</th><th id="table-name-a">Nhà A</th><th id="table-name-b">Nhà B</th><th>Chênh lệch</th></tr></thead>
+            <tbody id="tier-rows"></tbody>
+            <tfoot>
+              <tr><th colspan="3" scope="row">Tổng điện</th><td id="sum-a">—</td><td id="sum-b">—</td><td id="sum-loss">—</td></tr>
+              <tr class="tier-money-summary"><th colspan="3" scope="row">Thành tiền trước VAT</th><td id="tier-cost-a">—</td><td id="tier-cost-b">—</td><td id="tier-cost-loss">—</td></tr>
+              <tr class="tier-settlement"><th colspan="3" scope="row">Cộng ½ tiền chênh lệch</th><td id="tier-share-a">—</td><td id="tier-share-b">—</td><td id="tier-share-note">—</td></tr>
+              <tr class="tier-settlement"><th colspan="3" scope="row">VAT 8% &amp; làm tròn</th><td id="tier-vat-a">—</td><td id="tier-vat-b">—</td><td>Đã tính cho hai nhà</td></tr>
+              <tr class="tier-payment"><th colspan="3" scope="row">Số tiền phải trả</th><td id="tier-pay-a">—</td><td id="tier-pay-b">—</td><td><small>Tổng hai nhà</small><strong id="tier-pay-total">—</strong></td></tr>
+            </tfoot>
+          </table>
+        </div>
+        <p class="tier-rounding-note">Tiền theo bậc hiển thị tối đa 2 chữ số thập phân. Tiền phải trả được chốt đến đồng; dòng VAT bao gồm phần điều chỉnh làm tròn. Không cộng thêm cột chênh lệch vào tiền cuối cùng vì khoản này đã chia cho hai nhà.</p>
+        <div class="tariff-note"><span>ⓘ</span><p>Bảng giá theo ảnh bạn cung cấp, chưa xác minh là biểu giá hiện hành. Kết quả là dự tính theo định mức 2 hộ, không phải hóa đơn EVN. Chênh lệch có thể do hao hụt, điện dùng chung hoặc lệch kỳ ghi số; nên kiểm tra trước khi chốt tiền.</p></div>
+      </section>
+      <section class="reports-panel" id="bao-cao" aria-labelledby="reports-title">
+        <div class="section-heading"><h2 id="reports-title"><span class="step">03</span> Báo cáo tiền điện theo tháng</h2><span class="tariff-badge" id="cloud-status">Đang kiểm tra kết nối…</span></div>
+        <p class="details-copy">Lưu trên Google Sheets của bạn, không phụ thuộc dữ liệu trình duyệt. Mỗi tháng giữ nguyên số liệu, bảng giá và VAT tại lúc lưu.</p>
+        <div class="report-actions">
+          <button class="button button-primary" id="save-report" type="button" disabled>Lưu tháng đang nhập lên Sheets <span>↗</span></button>
+          <button class="button" id="refresh-reports" type="button" disabled>Tải lại lịch sử</button>
+          <a class="button" id="open-sheet" target="_blank" rel="noopener noreferrer" href="https://docs.google.com/spreadsheets/d/1CAjPz8jYCXYy3fXKOihrSJ_iLyJjigI0Qo7MzB-cBxc/edit">Mở Google Sheets ↗</a>
+        </div>
+        <p class="cloud-message" id="cloud-message" role="status" aria-live="polite">Chỉ báo đã lưu khi Google xác nhận. Bản nháp trên trình duyệt không phải báo cáo đã đồng bộ.</p>
+        <div class="guide-warning" id="delete-upgrade" hidden><strong>Để bật nút xóa:</strong> <a class="guide-link" href="/api/sheets/setup-script" download>Tải mã cập nhật ↓</a>, thay mã trong Apps Script rồi cập nhật bản triển khai đang dùng: Triển khai → Quản lý các tùy chọn triển khai → Chỉnh sửa (bút chì) → Phiên bản mới → Triển khai. Sau đó bấm “Tải lại lịch sử”. Giữ nguyên URL kết nối và không cần chạy lại setup.</div>
+        <p class="saved-view" id="saved-view" hidden></p>
+        <div class="table-wrap">
+          <table aria-label="Lịch sử báo cáo tháng">
+            <thead><tr><th>Kỳ tháng</th><th>Nhà A · đã VAT</th><th>Nhà B · đã VAT</th><th>Tổng · đã VAT</th><th>Điện tổng</th><th>Báo cáo</th></tr></thead>
+            <tbody id="report-rows"><tr><td colspan="6" class="empty-reports">Chưa kết nối Google Sheets. Thiết lập một lần theo hướng dẫn bên dưới.</td></tr></tbody>
+          </table>
+        </div>
+        <details class="sheet-setup" id="sheet-setup" open>
+          <summary>Thiết lập Google Sheets một lần</summary>
+          <div class="sheet-setup-content">
+            <p>Đã điền sẵn ID Sheet bạn gửi. Dữ liệu web sẽ nằm trong tab mới <strong>BaoCaoWeb</strong>, không ghi đè các tab mẫu đã có.</p>
+            <ol>
+              <li>Nếu file vẫn là Excel (.xlsx), hãy lưu thành Google Trang tính trước; nếu Google tạo đường dẫn mới, gửi lại đường dẫn để cập nhật ID trước khi tiếp tục.</li>
+              <li><a href="/api/sheets/setup-script" download class="guide-link">Tải mã kết nối cho Sheet này ↓</a> Mở file bằng trình soạn thảo để sao chép toàn bộ. File có mã bí mật riêng của bạn; không chia sẻ hoặc đưa lên kho mã công khai.</li>
+              <li>Trong Sheet, mở <strong>Tiện ích mở rộng → Apps Script</strong>, dán mã vào Code.gs rồi lưu. Chọn hàm <strong>setup</strong>, bấm chạy và tự kiểm tra/cấp quyền Google yêu cầu. Nếu có cảnh báo bảo mật hoặc tài khoản không cho phép, dừng lại và báo mình, không cần vượt cảnh báo.</li>
+              <li>Chọn <strong>Triển khai → Bản triển khai mới → Ứng dụng web</strong>. Chạy dưới tài khoản của bạn, quyền truy cập <strong>Bất kỳ ai</strong>. Đây là mở endpoint, <strong>không phải công khai Sheet</strong>; mọi thao tác đọc/ghi vẫn phải có mã bí mật, chỉ máy chủ web giữ mã này.</li>
+              <li>Sao chép URL ứng dụng web kết thúc bằng <strong>/exec</strong>, dán vào ô dưới. Nút kết nối sẽ thử đọc thật từ Google trước khi xác nhận.</li>
+            </ol>
+            <form id="connect-sheet" class="connect-sheet">
+              <label for="script-url">URL ứng dụng web Apps Script<input id="script-url" type="url" placeholder="https://script.google.com/macros/s/…/exec" required autocomplete="off"></label>
+              <button type="submit" class="button">Kiểm tra &amp; kết nối</button>
+            </form>
+            <p class="guide-footnote">Kết nối này dành cho web chạy trên máy này. Khi đưa web lên hosting hoặc đổi máy chủ, cần chuyển cấu hình bí mật an toàn; không đưa mã bí mật vào JavaScript trình duyệt. Không sửa trực tiếp các ô trong BaoCaoWeb; hãy mở báo cáo trên web, chỉnh rồi lưu lại để giữ bản JSON nhất quán.</p>
+          </div>
+        </details>
+      </section>
+      <section class="guide-panel" id="huong-dan" aria-labelledby="guide-title">
+        <div class="section-heading"><h2 id="guide-title"><span class="step">04</span> Cách tính &amp; hướng dẫn sử dụng</h2></div>
+        <p class="details-copy">Biết mình nhập gì, hiểu mình đang trả cho phần điện nào.</p>
+        <div class="guide-warning"><strong>Kiểm tra định mức trước khi đối chiếu hóa đơn.</strong> Web hiện cố định định mức <strong>2 hộ</strong>, chưa có chế độ 1 hộ. Hai nhà dùng chung công tơ không có nghĩa hóa đơn chắc chắn được áp dụng định mức 2 hộ. Kết quả chỉ phù hợp khi định mức, bảng giá và kỳ ghi điện trùng với hóa đơn.</div>
+        <div class="guide-grid">
+          <article class="guide-card">
+            <p class="eyebrow">BẮT ĐẦU TẠI ĐÂY</p>
+            <h3>Nhập số liệu trong 4 bước</h3>
+            <ol class="guide-steps">
+              <li><strong>Chọn kỳ điện, đặt tên hai nhà.</strong><p>Nhập tháng thanh toán và ghi chú nếu cần. Tên bỏ trống sẽ hiển thị là Nhà A và Nhà B.</p></li>
+              <li><strong>Chọn cách nhập riêng cho từng nhà.</strong><p>Chọn nhập trực tiếp số kWh đã dùng, hoặc “Nhập chỉ số tháng trước / tháng này” để web tự lấy tháng này trừ tháng trước. Ví dụ: 1.195 − 1.150 = 45 kWh. Chỉ số nhận tối đa 2 chữ số thập phân; bằng nhau nghĩa là dùng 0 kWh. Nếu chỉ số giảm do thay hoặc quay vòng công tơ, nhập trực tiếp số kWh đã đối soát. Khi lưu báo cáo, các chỉ số được giữ trong bản dữ liệu để mở lại.</p></li>
+              <li><strong>Nhập điện công tơ tổng nếu có.</strong><p>Dùng số kWh tiêu thụ trên hóa đơn cùng kỳ với hai công tơ phụ. Để trống thì web chỉ tính điện riêng hai nhà, chưa tính chênh lệch.</p></li>
+              <li><strong>Xem kết quả và kiểm tra từng bậc.</strong><p>Kết quả cập nhật khi nhập hoặc bấm “Tính tiền điện”. Tiền mỗi nhà đã gồm phần chênh lệch và VAT 8%. Dùng “Thử số liệu mẫu” để xem ví dụ hoặc “In kết quả” để in / lưu PDF qua trình duyệt.</p></li>
+            </ol>
+            <p class="guide-footnote">Bản nháp gần nhất lưu trên trình duyệt. Muốn giữ báo cáo nhiều tháng, kết nối Google Sheets rồi bấm “Lưu tháng đang nhập lên Sheets”. Nút “Xóa” ở từng báo cáo sẽ xóa kỳ đó trên Google Sheets sau khi xác nhận; không hoàn tác trên web. Bạn cũng có thể mở báo cáo, sửa rồi lưu đè cùng tháng. Nút “Xóa dữ liệu đã lưu” cuối trang chỉ xóa bản nháp trên máy này, không xóa báo cáo Google Sheets.</p>
+          </article>
+          <article class="guide-card">
+            <p class="eyebrow">TỪ kWh ĐẾN SỐ TIỀN</p>
+            <h3>Web tính tiền như thế nào?</h3>
+            <ol class="guide-steps">
+              <li><strong>Chia điện riêng từ bậc thấp đến cao.</strong><p>Dung lượng các bậc cho 2 hộ là 100, 100, 200, 200, 200 kWh; phần còn lại vào bậc 6. Trong mỗi bậc, chia đều cho hai nhà còn điện chưa phân bổ; phần một nhà không dùng hết chuyển cho nhà còn lại.</p></li>
+              <li><strong>Tính tiền điện chênh lệch sau điện riêng.</strong><p>Gọi F(x) là tiền x kWh theo bảng giá 2 hộ, chưa VAT. Phần chênh lệch được tính ở các bậc còn lại, không nhân một đơn giá cố định.</p>
+                <div class="guide-formula">S = kWh nhà A + kWh nhà B<br>L = kWh công tơ tổng − S<br>Tiền chênh lệch = F(S + L) − F(S)</div>
+              </li>
+              <li><strong>Chia đôi tiền chênh lệch, cộng VAT 8%.</strong><div class="guide-formula">A trả = (tiền riêng A + ½ tiền chênh lệch) × 1,08<br>B trả = tổng sau VAT − A trả</div><p>Tổng và tiền A được làm tròn đến đồng; B nhận phần còn lại để tổng không lệch. Do làm tròn, tiền B có thể lệch tối đa 1 đồng so với tính riêng rồi làm tròn. Không cộng thêm tiền chênh lệch hay VAT lần nữa.</p></li>
+            </ol>
+          </article>
+        </div>
+        <details class="guide-example" open>
+          <summary>Ví dụ: nhà A 100 kWh, nhà B 150 kWh, công tơ tổng 260 kWh</summary>
+          <div class="guide-example-content">
+            <p>Bậc 1: A 50 kWh, B 50 kWh. Bậc 2: A 50 kWh, B 50 kWh. Bậc 3: B còn 50 kWh; thêm 10 kWh chênh lệch.</p>
+            <div class="guide-example-grid">
+              <div><span>Điện riêng A</span><strong>201.700đ</strong></div>
+              <div><span>Điện riêng B</span><strong>320.700đ</strong></div>
+              <div><span>Chênh lệch: 10 × 2.380</span><strong>23.800đ</strong></div>
+              <div><span>A đã gồm VAT &amp; ½ chênh lệch</span><strong>230.688đ</strong></div>
+              <div><span>B đã gồm VAT &amp; ½ chênh lệch</span><strong>359.208đ</strong></div>
+              <div><span>Tổng thanh toán đã gồm VAT</span><strong>589.896đ</strong></div>
+            </div>
+          </div>
+        </details>
+        <details class="guide-example">
+          <summary>Khi nào kết quả có thể khác hóa đơn EVN?</summary>
+          <div class="guide-example-content">
+            <p><strong>Khác định mức:</strong> với bảng giá này và VAT 8%, 121 kWh theo định mức 1 hộ là 271.814đ; theo định mức 2 hộ là 260.766đ. Web hiện tính theo trường hợp thứ hai.</p>
+            <p><strong>Khác kỳ hoặc bảng giá:</strong> hãy đối chiếu ngày ghi chỉ số, đơn giá, định mức từng bậc và thuế trên hóa đơn. Ô kỳ thanh toán chỉ để ghi chú, không tự đổi bảng giá hoặc tính lại định mức theo số ngày.</p>
+            <p><strong>Khác khoản thu:</strong> công nợ cũ, khoản điều chỉnh hay phí khác trên hóa đơn chưa nằm trong phép tính của web. Web chưa có ô nhập tổng tiền hóa đơn thực tế để đối soát.</p>
+            <p><strong>Chênh lệch công tơ:</strong> có thể là hao hụt, điện dùng chung hoặc sai số ghi chỉ số. Nếu công tơ tổng nhỏ hơn tổng hai nhà, web sẽ báo lỗi; cần kiểm tra số liệu, không coi đó là hao hụt âm.</p>
+          </div>
+        </details>
+      </section>
+      <footer><span class="footer-brand">chiađiện.</span><span>Minh bạch số điện. Nhẹ chuyện tiền nhà.</span><button class="button button-plain" id="clear" type="button">Xóa dữ liệu đã lưu</button></footer>
+    </main>
+  </body>
+</html>
