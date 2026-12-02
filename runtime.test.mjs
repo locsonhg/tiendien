@@ -98,7 +98,7 @@ test("HTTPS Render origin supports login while secrets stay in environment, not 
   assert.equal(status.configured, true);
   assert.equal(status.managedByEnvironment, true);
   assert.ok(!JSON.stringify(status).includes(env.SHEETS_TOKEN));
-  assert.equal((await fetchWithHost(origin + "/api/sheets/setup-script", { headers })).status, 403);
+  assert.equal((await fetchWithHost(origin + "/api/sheets/setup-script", { headers })).status, 404);
   assert.equal((await fetchWithHost(origin + "/api/reports", { headers })).status, 200);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].config.token, env.SHEETS_TOKEN);
@@ -107,7 +107,7 @@ test("HTTPS Render origin supports login while secrets stay in environment, not 
     method: "POST", headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify({ url: endpoint.replace("DEPLOYMENT_TEST", "OTHER") }),
   });
-  assert.equal(change.status, 400);
+  assert.equal(change.status, 404);
   assert.equal(calls.length, 1);
 });
 

@@ -1,4 +1,5 @@
 import { calculate, resolveHouseUsage, resolveVatRate, TIERS } from "./calculator.mjs";
+import { HOUSEHOLD_A, HOUSEHOLD_B } from "./households.mjs";
 
 export const SPREADSHEET_ID = "1CAjPz8jYCXYy3fXKOihrSJ_iLyJjigI0Qo7MzB-cBxc";
 export const SPREADSHEET_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/edit`;
@@ -18,11 +19,8 @@ export function buildReport(inputs) {
   if (typeof inputs.period !== "string" || !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(inputs.period)) {
     throw new Error("Vui lòng chọn tháng báo cáo hợp lệ.");
   }
-  const text = (key, max, fallback = "") => {
-    const value = inputs[key] ?? "";
-    if (typeof value !== "string" || value.length > max) throw new Error(`Thông tin ${key} không hợp lệ.`);
-    return value.trim() || fallback;
-  };
+  const note = inputs.note ?? "";
+  if (typeof note !== "string" || note.length > 120) throw new Error("Ghi chú không hợp lệ.");
   const reading = (key, optional = false) => {
     const value = inputs[key];
     if (optional && (value === "" || value === null || value === undefined)) return null;
@@ -45,8 +43,7 @@ export function buildReport(inputs) {
     version: 1,
     period: inputs.period,
     inputs: {
-      period: inputs.period, nameA: text("nameA", 60, "Nhà A"),
-      nameB: text("nameB", 60, "Nhà B"), note: text("note", 120),
+      period: inputs.period, nameA: HOUSEHOLD_A, nameB: HOUSEHOLD_B, note: note.trim(),
       usageA: String(a), usageB: String(b), meter: meter === null ? "" : String(meter),
       modeA: modes.A, modeB: modes.B,
       previousA: modes.A === "readings" ? String(Number(inputs.previousA)) : "",
@@ -67,7 +64,7 @@ export function validateEndpoint(value) {
 }
 
 export async function callSheet(config, action, data = {}, fetchImpl = fetch) {
-  if (!config?.endpoint) throw new Error("Chưa kết nối Google Sheets. Hãy thực hiện thiết lập bên dưới.");
+  if (!config?.endpoint || !config.token) throw new Error("Chưa kết nối Google Sheets. Kiểm tra cấu hình máy chủ.");
   validateEndpoint(config.endpoint);
   let response;
   try {

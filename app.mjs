@@ -1,7 +1,8 @@
 import { calculate, billDetails, resolveHouseUsage, resolveVatRate, TIERS, DEFAULT_VAT_PERCENT } from "./calculator.mjs";
+import { HOUSEHOLD_A, HOUSEHOLD_B } from "./households.mjs";
 
 const $ = (id) => document.getElementById(id);
-const fields = ["period", "note", "nameA", "nameB", "usageA", "usageB", "meter",
+const fields = ["period", "note", "usageA", "usageB", "meter",
   "modeA", "previousA", "currentA", "modeB", "previousB", "currentB"];
 const storageKey = "chia-dien-v1";
 const vatStorageKey = "chia-dien-vat-percent";
@@ -12,12 +13,13 @@ let viewedReport = null;
 let connected = false;
 let canDeleteReports = false;
 let cloudBusy = false;
-let cloudSettingsManaged = false;
 const number = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 const money = (value) => `${number.format(Math.round(value))} đ`;
 const detailMoney = (value) => `${number.format(value)} đ`;
 const kwh = (value) => `${number.format(value)} kWh`;
 const now = new Date();
+$("house-name-a").textContent = HOUSEHOLD_A;
+$("house-name-b").textContent = HOUSEHOLD_B;
 $("period").value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 try {
   const savedVat = localStorage.getItem(vatStorageKey);
@@ -122,14 +124,16 @@ function clearResult() {
   renderRows(null);
 }
 
+function setResultNames(nameA, nameB) {
+  $("result-name-a").textContent = $("table-name-a").textContent = $("payment-name-a").textContent = nameA;
+  $("result-name-b").textContent = $("table-name-b").textContent = $("payment-name-b").textContent = nameB;
+}
+
 function update(showMissing = false, rememberVat = false) {
   viewedReport = null;
   $("saved-view").hidden = true;
   $("tariff-allowance").textContent = "1 định mức chung";
-  const nameA = $("nameA").value.trim() || "Nhà A";
-  const nameB = $("nameB").value.trim() || "Nhà B";
-  $("result-name-a").textContent = $("table-name-a").textContent = $("payment-name-a").textContent = nameA;
-  $("result-name-b").textContent = $("table-name-b").textContent = $("payment-name-b").textContent = nameB;
+  setResultNames(HOUSEHOLD_A, HOUSEHOLD_B);
   $("error").hidden = true;
   for (const key of ["usageA", "usageB", "meter", "previousA", "currentA", "previousB", "currentB", "vat-percent"]) {
     $(key).removeAttribute("aria-invalid");
@@ -257,15 +261,13 @@ $("example").addEventListener("click", () => {
     $(`mode${house}`).value = "direct";
     $(`previous${house}`).value = $(`current${house}`).value = "";
   }
-  $("nameA").value = "Nhà A";
-  $("nameB").value = "Nhà B";
   $("usageA").value = "100";
   $("usageB").value = "150";
   $("meter").value = "260";
   if (update()) showResult();
 });
 $("clear").addEventListener("click", () => {
-  if (!window.confirm("Xóa thông tin hai nhà và số điện đã lưu trên máy này?")) return;
+  if (!window.confirm("Xóa bản nháp đang lưu trên trình duyệt này?")) return;
   $("calculator").reset();
   vatInput.value = preferredVat;
   $("period").value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -321,25 +323,14 @@ function message(text, isError = false) {
 function setConnected(value) {
   connected = value;
   $("cloud-status").textContent = value ? "Đã xác nhận kết nối Google" : "Chưa kết nối Google";
-  $("save-report").disabled = !value || cloudBusy;
-  $("refresh-reports").disabled = !value || cloudBusy;
-  $("sheet-setup").open = !value;
 }
 
 function setCloudBusy(value) {
   cloudBusy = value;
   $("save-report").disabled = !connected || value;
-  $("refresh-reports").disabled = !connected || value;
+  $("refresh-reports").disabled = value;
   document.querySelectorAll(".report-open").forEach((button) => button.disabled = value);
-  document.querySelectorAll(".report-delete").forEach((button) => button.disabled = value || !canDeleteReports);
-}
-
-function acceptCapabilities(data) {
-  canDeleteReports = data.capabilities?.deleteReports === true;
-  $("delete-upgrade").hidden = canDeleteReports;
-  if (cloudSettingsManaged && !canDeleteReports) {
-    $("delete-upgrade").textContent = "Cần cập nhật bản Apps Script để bật xóa. Chủ web hãy dùng mã cập nhật từ máy quản lý, triển khai phiên bản mới rồi bấm Tải lại lịch sử; không tải hoặc chia sẻ mã bí mật trên web public.";
-  }
+  document.querySelectorAll(".report-delete").forEach((button) => button.disabled = value || !connected || !canDeleteReports);
 }
 
 function acceptReports(incoming) {
@@ -360,6 +351,7 @@ function openReport(report) {
   const vat = report.tariff.vat ?? resolveVatRate();
   vatInput.value = String(Number((vat * 100).toFixed(2)));
   update();
+  setResultNames(report.inputs.nameA ?? HOUSEHOLD_A, report.inputs.nameB ?? HOUSEHOLD_B);
   displayResult(report.result, Number(report.inputs.usageA), Number(report.inputs.usageB), vat, report.tariff.tiers);
   if (report.tariff.households === 2) $("tariff-allowance").textContent = "Định mức 2 hộ (bản lưu)";
   viewedReport = report;
@@ -375,83 +367,51 @@ function formatPeriod(period) {
 }
 
 function renderReports() {
-  $("report-rows").replaceChildren();
-  if (!reports.length) {
-    const row = document.createElement("tr");
-    const cell = document.createElement("td");
-    cell.colSpan = 6;
-    cell.className = "empty-reports";
-    cell.textContent = "Chưa có báo cáo đã lưu trên Google Sheets. Nhập số điện rồi bấm lưu tháng.";
-    row.append(cell);
-    $("report-rows").append(row);
-    return;
-  }
-  for (const report of reports) {
-    const row = document.createElement("tr");
-    for (const text of [
-      formatPeriod(report.period),
-      `${report.inputs.nameA}: ${money(report.result.aTotal)}`,
-      `${report.inputs.nameB}: ${money(report.result.bTotal)}`,
-      money(report.result.total),
-      report.result.hasMeter ? kwh(report.result.totalKwh) : "Chưa có công tơ tổng",
-    ]) {
-      const cell = document.createElement("td");
-      cell.textContent = text;
-      row.append(cell);
-    }
-    const action = document.createElement("td");
-    const actions = document.createElement("div");
-    actions.className = "report-row-actions";
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "button button-small report-open";
-    button.disabled = cloudBusy;
-    button.textContent = "Mở / in";
-    button.setAttribute("aria-label", `Mở báo cáo tháng ${formatPeriod(report.period)}`);
-    button.addEventListener("click", () => openReport(report));
-    const deleteButton = document.createElement("button");
-    deleteButton.type = "button";
-    deleteButton.className = "button button-small button-danger report-delete";
-    deleteButton.textContent = "Xóa";
+  $("report-empty").hidden = reports.length > 0;
+  const cards = reports.map((report) => {
+    const card = $("report-template").content.firstElementChild.cloneNode(true);
+    const period = formatPeriod(report.period);
+    card.querySelector(".report-period").textContent = `Tháng ${period}`;
+    card.querySelector(".report-total strong").textContent = money(report.result.total);
+    card.querySelector(".report-house-a").textContent = report.inputs.nameA ?? HOUSEHOLD_A;
+    card.querySelector(".report-house-b").textContent = report.inputs.nameB ?? HOUSEHOLD_B;
+    card.querySelector(".report-amount-a").textContent = money(report.result.aTotal);
+    card.querySelector(".report-amount-b").textContent = money(report.result.bTotal);
+    card.querySelector(".report-meter").textContent = report.result.hasMeter ? kwh(report.result.totalKwh) : "Chưa nhập";
+    const openButton = card.querySelector(".report-open");
+    openButton.disabled = cloudBusy;
+    openButton.setAttribute("aria-label", `Mở báo cáo tháng ${period}`);
+    openButton.addEventListener("click", () => openReport(report));
+    const deleteButton = card.querySelector(".report-delete");
     deleteButton.disabled = cloudBusy || !canDeleteReports;
-    deleteButton.setAttribute("aria-label", `Xóa báo cáo tháng ${formatPeriod(report.period)}`);
+    deleteButton.setAttribute("aria-label", `Xóa báo cáo tháng ${period}`);
     if (!canDeleteReports) deleteButton.title = "Cần cập nhật bản triển khai Apps Script để bật chức năng xóa.";
     deleteButton.addEventListener("click", () => deleteReport(report));
-    actions.append(button, deleteButton);
-    action.append(actions);
-    row.append(action);
-    $("report-rows").append(row);
-  }
+    return card;
+  });
+  $("report-rows").replaceChildren(...cards);
 }
 
 async function refreshReports() {
-  const data = await api("/api/reports");
-  acceptCapabilities(data);
-  acceptReports(data.reports);
-  setConnected(true);
-  message(`Đã tải ${reports.length} báo cáo từ Google Sheets. Chưa tính các bản nháp chưa lưu.`);
-}
-
-$("connect-sheet").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const button = event.submitter;
-  button.disabled = true;
-  message("Đang kiểm tra quyền đọc và mã kết nối với Google…");
-  try {
-    const data = await api("/api/sheets/connect", { url: $("script-url").value.trim() });
-    acceptCapabilities(data);
-    acceptReports(data.reports);
-    setConnected(true);
-    $("script-url").value = "";
-    message("Đã kết nối và đọc được Google Sheets. Bạn có thể lưu báo cáo tháng.");
-  } catch (error) { message(error.message, true); } finally { button.disabled = false; }
-});
-$("refresh-reports").addEventListener("click", async () => {
   if (cloudBusy) return;
   setCloudBusy(true);
-  try { await refreshReports(); } catch (error) { message(`Không tải được dữ liệu mới: ${error.message}`, true); }
-  finally { setCloudBusy(false); }
-});
+  try {
+    const status = await api("/api/sheets/status");
+    if (!status.configured) throw new Error("Máy chủ chưa có cấu hình Google Sheets. Báo người quản lý ứng dụng.");
+    const data = await api("/api/reports");
+    canDeleteReports = data.capabilities?.deleteReports === true;
+    acceptReports(data.reports);
+    setConnected(true);
+    message(`Đã tải ${reports.length} báo cáo từ Google Sheets.`);
+  } catch (error) {
+    setConnected(false);
+    message(`Chưa tải được báo cáo: ${error.message}`, true);
+  } finally {
+    setCloudBusy(false);
+  }
+}
+
+$("refresh-reports").addEventListener("click", refreshReports);
 $("save-report").addEventListener("click", async () => {
   if (cloudBusy) return;
   const wasViewing = viewedReport !== null;
@@ -502,13 +462,4 @@ async function deleteReport(report) {
   } finally { setCloudBusy(false); }
 }
 
-try {
-  const status = await api("/api/sheets/status");
-  cloudSettingsManaged = status.managedByEnvironment === true;
-  $("sheet-setup").hidden = cloudSettingsManaged;
-  if (status.configured) await refreshReports();
-  else setConnected(false);
-} catch (error) {
-  setConnected(false);
-  message(`Chưa xác nhận được kết nối: ${error.message}`, true);
-}
+await refreshReports();

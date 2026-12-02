@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { buildReport, callSheet, validateEndpoint, validateDeleteRequest, SPREADSHEET_ID, SPREADSHEET_URL } from "./reports.mjs";
+import { buildReport, callSheet, validateEndpoint, validateDeleteRequest, SPREADSHEET_URL } from "./reports.mjs";
 import { createAppServer } from "./server.mjs";
 
 const inputs = { period: "2026-10", usageA: "100", usageB: "150", meter: "260", nameA: "Nhà A", nameB: "Nhà B", note: "" };
@@ -31,6 +31,8 @@ test("reports store complete independent inputs, VAT and tariff snapshots", () =
   ]);
   assert.equal(report.inputs.period, report.period);
   assert.notEqual(report.inputs, inputs);
+  assert.equal(report.inputs.nameA, "Nhà Lan Sơn");
+  assert.equal(report.inputs.nameB, "Nhà Giang Tuyết");
   assert.equal(buildReport({ ...inputs, meter: "" }).result.hasMeter, false);
   assert.equal(buildReport({ ...inputs, usageA: "0", usageB: "0", meter: "" }).result.total, 0);
   const customVatReport = buildReport({ ...inputs, vatPercent: "10" });
@@ -44,7 +46,7 @@ test("reports store complete independent inputs, VAT and tariff snapshots", () =
 test("reports reject blank readings, bad periods and inconsistent meters", () => {
   for (const change of [{ period: "" }, { period: "2026-13" }, { period: "2026-1" },
     { usageA: "" }, { usageA: " " }, { usageA: true }, { usageA: "0x10" }, { meter: "1" },
-    { usageB: "-1" }, { note: "a".repeat(121) }, { nameA: {} }]) {
+      { usageB: "-1" }, { note: "a".repeat(121) }, { note: {} }]) {
     assert.throws(() => buildReport({ ...inputs, ...change }));
   }
 });
@@ -178,12 +180,12 @@ test("Apps Script authenticates, stores a month, reads it back and rejects stale
   assert.equal(mock.rows[1][10], .1);
   assert.equal(mock.request({ action: "save", report, expectedRevision: null }).code, "CONFLICT");
   const updated = mock.request({
-    action: "save", report: buildReport({ ...inputs, nameA: "=IMPORTXML(\"bad\")" }),
+    action: "save", report: buildReport({ ...inputs, note: "=IMPORTXML(\"bad\")" }),
     expectedRevision: saved.data.report.revision,
   });
   assert.equal(updated.ok, true);
   assert.equal(mock.rows.length, 2);
-  assert.ok(mock.rows[1][1].startsWith("'="));
+  assert.ok(mock.rows[1][17].startsWith("'="));
   assert.notEqual(updated.data.report.revision, saved.data.report.revision);
   mock.rows[1][21] = "broken json";
   assert.equal(mock.request({ action: "list" }).ok, false);
@@ -322,7 +324,7 @@ test("server deletion requires precise upstream confirmation and forwards confli
   assert.equal((await remove({ period: "2026-10", expectedRevision: "unconfirmed" })).status, 400);
 });
 
-test("local server blocks secrets, source files, cross-site calls and unsafe endpoints", async (t) => {
+test("local server keeps Sheet settings private and fixed across browser sessions", async (t) => {
   const server = createAppServer({ env: {} });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
@@ -337,14 +339,14 @@ test("local server blocks secrets, source files, cross-site calls and unsafe end
   assert.equal(typeof status.configured, "boolean");
   assert.equal("token" in status, false);
   assert.equal(status.spreadsheetUrl, SPREADSHEET_URL);
-  const script = await (await fetch(origin + "/api/sheets/setup-script", { headers: { Cookie: cookie } })).text();
-  assert.ok(script.includes(`SPREADSHEET_ID: "${SPREADSHEET_ID}"`));
-  assert.ok(!script.includes("__SPREADSHEET_ID__"));
+  assert.equal((await fetch(origin + "/api/sheets/setup-script", { headers: { Cookie: cookie } })).status, 404);
+  assert.equal((await fetch(origin + "/households.mjs")).status, 401);
+  assert.equal((await fetch(origin + "/households.mjs", { headers: { Cookie: cookie } })).status, 200);
   const html = await (await fetch(origin + "/", { headers: { Cookie: cookie } })).text();
   assert.ok(html.includes(`href="${SPREADSHEET_URL}"`));
   const response = await fetch(origin + "/api/sheets/connect", {
     method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
     body: JSON.stringify({ url: "http://localhost:3000" }),
   });
-  assert.equal(response.status, 400);
+  assert.equal(response.status, 404);
 });

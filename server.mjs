@@ -1,28 +1,21 @@
 import { createServer } from "node:http";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { resolve, extname } from "node:path";
 import { createAuth } from "./auth.mjs";
 import { environmentSheetsConfig, runtimeSettings } from "./runtime.mjs";
-import { buildReport, callSheet, validateEndpoint, validateDeleteRequest, SPREADSHEET_ID, SPREADSHEET_URL } from "./reports.mjs";
+import { buildReport, callSheet, validateDeleteRequest, SPREADSHEET_URL } from "./reports.mjs";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const types = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".mjs": "text/javascript; charset=utf-8" };
 const configPath = resolve(root, ".local/sheets.json");
-const staticFiles = new Set(["/index.html", "/styles.css", "/app.mjs", "/calculator.mjs", "/login.html", "/login.css", "/login.mjs"]);
+const staticFiles = new Set(["/index.html", "/styles.css", "/app.mjs", "/calculator.mjs", "/households.mjs", "/login.html", "/login.css", "/login.mjs"]);
 const publicFiles = new Set(["/styles.css", "/login.css", "/login.mjs"]);
 
 async function getConfig() {
   try { return JSON.parse(await readFile(configPath, "utf8")); } catch (error) {
-    if (error.code !== "ENOENT") throw new Error("Không đọc được cấu hình kết nối trên máy chủ.");
-    await mkdir(resolve(root, ".local"), { recursive: true, mode: 0o700 });
-    const config = { token: randomBytes(32).toString("hex"), endpoint: "" };
-    try { await writeFile(configPath, JSON.stringify(config), { mode: 0o600, flag: "wx" }); } catch (writeError) {
-      if (writeError.code === "EEXIST") return JSON.parse(await readFile(configPath, "utf8"));
-      throw writeError;
-    }
-    return config;
+    if (error.code === "ENOENT") return {};
+    throw new Error("Không đọc được cấu hình kết nối trên máy chủ.");
   }
 }
 
@@ -96,28 +89,7 @@ export function createAppServer({
         }
         const config = await getSheetsConfig();
         if (pathname === "/api/sheets/status" && req.method === "GET") {
-          json(res, 200, { configured: Boolean(config.endpoint), managedByEnvironment: Boolean(environmentConfig), spreadsheetUrl: SPREADSHEET_URL });
-        } else if (pathname === "/api/sheets/setup-script" && req.method === "GET") {
-          if (runtime.production) {
-            json(res, 403, { error: "Mã kết nối được giữ trong cấu hình hosting. Hãy cập nhật Apps Script từ máy quản lý, không tải secret từ web public." });
-            return;
-          }
-          const template = await readFile(resolve(root, "google-apps-script/Code.gs"), "utf8");
-          res.writeHead(200, {
-            "Content-Type": "text/plain; charset=utf-8",
-            "Content-Disposition": 'attachment; filename="ChiaDien-GoogleSheets.gs"',
-          });
-          res.end(template.replace("__SPREADSHEET_ID__", SPREADSHEET_ID).replace("__API_TOKEN__", config.token));
-        } else if (pathname === "/api/sheets/connect" && req.method === "POST") {
-          const endpoint = validateEndpoint((await body(req)).url);
-          if (environmentConfig && endpoint !== config.endpoint) {
-            throw new Error("Kết nối do hosting quản lý. Muốn đổi URL, cập nhật SHEETS_ENDPOINT trong cấu hình Render.");
-          }
-          const next = { ...config, endpoint };
-          const data = await sheetCaller(next, "list");
-          if (!Array.isArray(data.reports)) throw new Error("Phản hồi thiếu danh sách báo cáo.");
-          if (!environmentConfig) await writeFile(configPath, JSON.stringify(next), { mode: 0o600 });
-          json(res, 200, { connected: true, reports: data.reports, capabilities: data.capabilities });
+          json(res, 200, { configured: Boolean(config.endpoint && config.token), managedByEnvironment: Boolean(environmentConfig), spreadsheetUrl: SPREADSHEET_URL });
         } else if (pathname === "/api/reports" && req.method === "GET") {
           const data = await sheetCaller(config, "list");
           if (!Array.isArray(data.reports)) throw new Error("Phản hồi thiếu danh sách báo cáo.");

@@ -49,16 +49,15 @@ Cap nhat ban trien khai Apps Script tu `google-apps-script/Code.gs` truoc khi tr
 
 ## Luu bao cao Google Sheets
 
-- Mo phan "Bao cao tien dien theo thang" tren web va lam theo thiet lap mot lan.
-- ID Sheet nguoi dung cung cap duoc dat trong `reports.mjs`. Neu doi Sheet, cap nhat ID
-  va duong dan trong `index.html`, sau do tai lai ma Apps Script va trien khai lai.
-- Tai ma ket noi tu web. File nay co token bi mat rieng, duoc sinh tren server;
-  khong commit, chia se, hoac dua vao JavaScript frontend.
-- Dan ma vao Apps Script cua Sheet, chay `setup`, tu kiem tra va cap quyen Google.
-- Deploy Web app: execute as yourself, access Anyone. Chi endpoint duoc truy cap
-  Internet; Sheet van rieng tu. Moi lenh doc/ghi yeu cau token. Neu to chuc khong
-  cho phep cach deploy nay thi can doi sang OAuth, khong bo qua canh bao bao mat.
-- Dan URL /exec vao web. Server chi luu cau hinh sau khi Google xac nhan doc thanh cong.
+- Web tu tai bao cao tu Sheet da cau hinh tren may chu. Xoa du lieu trinh duyet
+  chi anh huong phien dang nhap, ban nhap va VAT da ghi nho.
+- Hai ten co dinh trong `households.mjs`, dung chung cho giao dien va bao cao moi.
+  Bao cao cu giu ten da luu.
+- ID Sheet nam trong `reports.mjs`, cung voi duong dan Sheet trong `index.html`.
+  Khi doi Sheet, nguoi quan ly cap nhat hai cho nay va cau hinh Apps Script.
+- Nguoi quan ly cai dat `google-apps-script/Code.gs` trong Sheet. Voi du an moi,
+  dien ID Sheet va token rieng, chay `setup` va trien khai ung dung web.
+  Voi du an hien tai, giu nguyen thuoc tinh va URL `/exec` khi cap nhat phien ban.
 - Apps Script tao tab `BaoCaoWeb` moi, khong sua tab mau da upload.
 - Moi ky luu mot snapshot gom inputs, gia, VAT, ket qua, thoi gian va revision.
   Ghi de cung thang can xac nhan, khop revision va khoa dong thoi tren Apps Script.
@@ -68,16 +67,14 @@ Cap nhat ban trien khai Apps Script tu `google-apps-script/Code.gs` truoc khi tr
   Khi can sua, mo tren web va luu lai. Tab mau `BaoCao` khong tu lien ket voi tab web.
 - Khi timeout, thao tac co the da duoc Google ghi: tai lai lich su de doi chieu,
   khong tu dong gui lai va khong hien "da luu" khi chua nhan xac nhan.
-- Cau hinh endpoint/token luu tai `.local/sheets.json`, quyen file 0600.
-  Secret va source server khong duoc phuc vu qua HTTP, API chan cross-origin.
+- May local doc hai khoa `endpoint` va `token` tu `.local/sheets.json` (quyen 0600)
+  hoac tu bien moi truong. Giu token trong cau hinh rieng cua may chu.
 - Production su dung SHEETS_ENDPOINT + SHEETS_TOKEN tu bien moi truong, khong phu
   thuoc o dia hosting. Khong tu sinh token moi khi thieu cau hinh production.
 - Host public chi duoc chap nhan neu khop RENDER_EXTERNAL_URL,
   RENDER_EXTERNAL_HOSTNAME hoac APP_ORIGIN. Origin API phai khop host tin cay.
 - GET /healthz tra trang thai server, khong can dang nhap va khong goi Google.
-- Endpoint tai ma Apps Script bi chan tren production, ke ca khi da dang nhap.
-- Bao cao da nam tren Google khong phu thuoc localStorage. Tuy nhien mat file
-  cau hinh/token tren server se can thiet lap lai ket noi; nen sao luu rieng an toan.
+- Sao luu rieng cau hinh may chu khi can chuyen sang may khac.
 
 ## Deploy Render Free
 
@@ -86,7 +83,7 @@ Xem `DEPLOY_RENDER.md`. Chi dung plan free, khong can database hay persistent di
 
 ## Xoa bao cao da luu
 
-- Moi dong lich su co nut Xoa, xac nhan ky thang va tong tien truoc khi gui.
+- Moi the lich su co nut Xoa, xac nhan ky thang va tong tien truoc khi gui.
 - Xoa dong that tren `BaoCaoWeb`, khong chi an khoi giao dien. Khong co undo tren web.
   Neu chi sai so lieu, co the Mo / in, sua inputs roi luu de ghi de cung thang.
 - Xoa yeu cau revision dung, token dung va khoa Apps Script. Neu nguoi khac da sua
@@ -94,8 +91,8 @@ Xem `DEPLOY_RENDER.md`. Chi dung plan free, khong can database hay persistent di
 - Khi timeout hoac chua co xac nhan dung tu Google, giu nguyen lich su tren giao dien
   va bao tai lai de doi chieu. Khong tu dong gui lai yeu cau xoa.
 - Ban nhap tren may duoc giu, nhung khong con duoc danh dau la bao cao da luu.
-- Ban Apps Script cu chua ho tro delete: web hien huong dan cap nhat va khoa nut Xoa.
-  Tai lai ma ket noi tu web, thay ma Apps Script va cap nhat ban trien khai:
+- Ban Apps Script cu chua ho tro delete se lam nut Xoa bi khoa.
+  Nguoi quan ly cap nhat ban trien khai hien co:
   Manage deployments -> Edit -> New version -> Deploy. Giu nguyen URL va token;
   khong can chay lai setup. Bam Tai lai lich su sau khi trien khai thanh cong.
 

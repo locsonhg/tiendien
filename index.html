@@ -39,8 +39,7 @@
             </div>
             <div class="house-grid">
               <fieldset class="house house-a">
-                <legend><span class="house-symbol">A</span> Nhà A</legend>
-                <label>Tên hộ / người thanh toán<input id="nameA" name="nameA" placeholder="Nhập tên nhà A" maxlength="60"></label>
+                <legend><span class="house-symbol">A</span> <span id="house-name-a">Nhà A</span></legend>
                 <label class="entry-mode-label" for="modeA">Cách nhập số điện</label>
                 <select class="entry-mode" id="modeA" name="modeA" aria-label="Cách nhập số điện nhà A">
                   <option value="direct">Nhập điện tiêu thụ (kWh)</option>
@@ -54,8 +53,7 @@
                 <p class="reading-formula" id="reading-formulaA" hidden aria-live="polite"></p>
               </fieldset>
               <fieldset class="house house-b">
-                <legend><span class="house-symbol">B</span> Nhà B</legend>
-                <label>Tên hộ / người thanh toán<input id="nameB" name="nameB" placeholder="Nhập tên nhà B" maxlength="60"></label>
+                <legend><span class="house-symbol">B</span> <span id="house-name-b">Nhà B</span></legend>
                 <label class="entry-mode-label" for="modeB">Cách nhập số điện</label>
                 <select class="entry-mode" id="modeB" name="modeB" aria-label="Cách nhập số điện nhà B">
                   <option value="direct">Nhập điện tiêu thụ (kWh)</option>
@@ -137,38 +135,32 @@
       </section>
       <section class="reports-panel" id="bao-cao" aria-labelledby="reports-title">
         <div class="section-heading"><h2 id="reports-title"><span class="step">03</span> Báo cáo tiền điện theo tháng</h2><span class="tariff-badge" id="cloud-status">Đang kiểm tra kết nối…</span></div>
-        <p class="details-copy">Lưu trên Google Sheets của bạn, không phụ thuộc dữ liệu trình duyệt. Mỗi tháng giữ nguyên số liệu, bảng giá và VAT tại lúc lưu.</p>
+        <p class="details-copy">Mỗi báo cáo lưu số liệu, bảng giá và VAT của kỳ đó trên Google Sheets.</p>
         <div class="report-actions">
           <button class="button button-primary" id="save-report" type="button" disabled>Lưu tháng đang nhập lên Sheets <span>↗</span></button>
           <button class="button" id="refresh-reports" type="button" disabled>Tải lại lịch sử</button>
           <a class="button" id="open-sheet" target="_blank" rel="noopener noreferrer" href="https://docs.google.com/spreadsheets/d/1CAjPz8jYCXYy3fXKOihrSJ_iLyJjigI0Qo7MzB-cBxc/edit">Mở Google Sheets ↗</a>
         </div>
-        <p class="cloud-message" id="cloud-message" role="status" aria-live="polite">Chỉ báo đã lưu khi Google xác nhận. Bản nháp trên trình duyệt không phải báo cáo đã đồng bộ.</p>
-        <div class="guide-warning" id="delete-upgrade" hidden><strong>Để bật nút xóa:</strong> <a class="guide-link" href="/api/sheets/setup-script" download>Tải mã cập nhật ↓</a>, thay mã trong Apps Script rồi cập nhật bản triển khai đang dùng: Triển khai → Quản lý các tùy chọn triển khai → Chỉnh sửa (bút chì) → Phiên bản mới → Triển khai. Sau đó bấm “Tải lại lịch sử”. Giữ nguyên URL kết nối và không cần chạy lại setup.</div>
-        <div class="table-wrap">
-          <table aria-label="Lịch sử báo cáo tháng">
-            <thead><tr><th>Kỳ tháng</th><th>Nhà A · đã VAT</th><th>Nhà B · đã VAT</th><th>Tổng · đã VAT</th><th>Điện tổng</th><th>Báo cáo</th></tr></thead>
-            <tbody id="report-rows"><tr><td colspan="6" class="empty-reports">Chưa kết nối Google Sheets. Thiết lập một lần theo hướng dẫn bên dưới.</td></tr></tbody>
-          </table>
-        </div>
-        <details class="sheet-setup" id="sheet-setup" open>
-          <summary>Thiết lập Google Sheets một lần</summary>
-          <div class="sheet-setup-content">
-            <p>Đã điền sẵn ID Sheet bạn gửi. Dữ liệu web sẽ nằm trong tab mới <strong>BaoCaoWeb</strong>, không ghi đè các tab mẫu đã có.</p>
-            <ol>
-              <li>Nếu file vẫn là Excel (.xlsx), hãy lưu thành Google Trang tính trước; nếu Google tạo đường dẫn mới, gửi lại đường dẫn để cập nhật ID trước khi tiếp tục.</li>
-              <li><a href="/api/sheets/setup-script" download class="guide-link">Tải mã kết nối cho Sheet này ↓</a> Mở file bằng trình soạn thảo để sao chép toàn bộ. File có mã bí mật riêng của bạn; không chia sẻ hoặc đưa lên kho mã công khai.</li>
-              <li>Trong Sheet, mở <strong>Tiện ích mở rộng → Apps Script</strong>, dán mã vào Code.gs rồi lưu. Chọn hàm <strong>setup</strong>, bấm chạy và tự kiểm tra/cấp quyền Google yêu cầu. Nếu có cảnh báo bảo mật hoặc tài khoản không cho phép, dừng lại và báo mình, không cần vượt cảnh báo.</li>
-              <li>Chọn <strong>Triển khai → Bản triển khai mới → Ứng dụng web</strong>. Chạy dưới tài khoản của bạn, quyền truy cập <strong>Bất kỳ ai</strong>. Đây là mở endpoint, <strong>không phải công khai Sheet</strong>; mọi thao tác đọc/ghi vẫn phải có mã bí mật, chỉ máy chủ web giữ mã này.</li>
-              <li>Sao chép URL ứng dụng web kết thúc bằng <strong>/exec</strong>, dán vào ô dưới. Nút kết nối sẽ thử đọc thật từ Google trước khi xác nhận.</li>
-            </ol>
-            <form id="connect-sheet" class="connect-sheet">
-              <label for="script-url">URL ứng dụng web Apps Script<input id="script-url" type="url" placeholder="https://script.google.com/macros/s/…/exec" required autocomplete="off"></label>
-              <button type="submit" class="button">Kiểm tra &amp; kết nối</button>
-            </form>
-            <p class="guide-footnote">Kết nối này dành cho web chạy trên máy này. Khi đưa web lên hosting hoặc đổi máy chủ, cần chuyển cấu hình bí mật an toàn; không đưa mã bí mật vào JavaScript trình duyệt. Không sửa trực tiếp các ô trong BaoCaoWeb; hãy mở báo cáo trên web, chỉnh rồi lưu lại để giữ bản JSON nhất quán.</p>
-          </div>
-        </details>
+        <p class="cloud-message" id="cloud-message" role="status">Đang tải báo cáo từ Google Sheets…</p>
+        <p id="report-empty" class="empty-reports" hidden>Chưa có báo cáo đã lưu.</p>
+        <ul id="report-rows" class="report-list" aria-label="Lịch sử báo cáo tháng" role="list"></ul>
+        <template id="report-template">
+          <li class="report-card">
+            <header class="report-card-header">
+              <h3 class="report-period"></h3>
+              <div class="report-total"><span>Tổng đã gồm VAT</span><strong></strong></div>
+            </header>
+            <dl class="report-breakdown">
+              <div><dt class="report-house-a"></dt><dd class="report-amount-a"></dd></div>
+              <div><dt class="report-house-b"></dt><dd class="report-amount-b"></dd></div>
+              <div><dt>Công tơ tổng</dt><dd class="report-meter"></dd></div>
+            </dl>
+            <div class="report-row-actions">
+              <button class="button report-open" type="button">Mở báo cáo</button>
+              <button class="button button-danger report-delete" type="button">Xóa</button>
+            </div>
+          </li>
+        </template>
       </section>
       <section class="guide-panel" id="huong-dan" aria-labelledby="guide-title">
         <div class="section-heading"><h2 id="guide-title"><span class="step">04</span> Cách tính &amp; hướng dẫn sử dụng</h2></div>
@@ -178,12 +170,12 @@
             <p class="eyebrow">BẮT ĐẦU TẠI ĐÂY</p>
             <h3>Nhập số liệu trong 4 bước</h3>
             <ol class="guide-steps">
-              <li><strong>Chọn kỳ điện, đặt tên hai nhà.</strong><p>Nhập tháng thanh toán và ghi chú nếu cần. Tên bỏ trống sẽ hiển thị là Nhà A và Nhà B.</p></li>
+              <li><strong>Chọn kỳ điện.</strong><p>Nhập tháng thanh toán và ghi chú nếu cần. Tên hai nhà đã có sẵn.</p></li>
               <li><strong>Chọn cách nhập riêng cho từng nhà.</strong><p>Chọn nhập trực tiếp số kWh đã dùng, hoặc “Nhập chỉ số tháng trước / tháng này” để web tự lấy tháng này trừ tháng trước. Ví dụ: 1.195 − 1.150 = 45 kWh. Chỉ số nhận tối đa 2 chữ số thập phân; bằng nhau nghĩa là dùng 0 kWh. Nếu chỉ số giảm do thay hoặc quay vòng công tơ, nhập trực tiếp số kWh đã đối soát. Khi lưu báo cáo, các chỉ số được giữ trong bản dữ liệu để mở lại.</p></li>
               <li><strong>Nhập điện công tơ tổng nếu có.</strong><p>Dùng số kWh tiêu thụ trên hóa đơn cùng kỳ với hai công tơ phụ. Để trống thì web chỉ tính điện riêng hai nhà, chưa tính chênh lệch.</p></li>
               <li><strong>Xem kết quả và kiểm tra từng bậc.</strong><p>Kết quả cập nhật khi nhập hoặc bấm “Tính tiền điện”. Tiền mỗi nhà đã gồm phần chênh lệch và VAT theo mức đã nhập. Dùng “Thử số liệu mẫu” để tính với VAT đang chọn hoặc “In kết quả” để in / lưu PDF qua trình duyệt.</p></li>
             </ol>
-            <p class="guide-footnote">Bản nháp gần nhất lưu trên trình duyệt. Muốn giữ báo cáo nhiều tháng, kết nối Google Sheets rồi bấm “Lưu tháng đang nhập lên Sheets”. Nút “Xóa” ở từng báo cáo sẽ xóa kỳ đó trên Google Sheets sau khi xác nhận; không hoàn tác trên web. Bạn cũng có thể mở báo cáo, sửa rồi lưu đè cùng tháng. Nút “Xóa dữ liệu đã lưu” cuối trang chỉ xóa bản nháp trên máy này, không xóa báo cáo Google Sheets.</p>
+            <p class="guide-footnote">Bản nháp lưu trên trình duyệt. Bấm “Lưu tháng đang nhập lên Sheets” để cả hai nhà xem được báo cáo. Nút “Xóa” ở từng báo cáo sẽ xóa kỳ đó khỏi Google Sheets sau khi xác nhận. Nút “Xóa bản nháp” cuối trang chỉ xóa số liệu đang nhập trên máy này.</p>
           </article>
           <article class="guide-card">
             <p class="eyebrow">TỪ kWh ĐẾN SỐ TIỀN</p>
@@ -220,7 +212,7 @@
           </div>
         </details>
       </section>
-      <footer><span class="footer-brand">chiađiện.</span><span>Minh bạch số điện. Nhẹ chuyện tiền nhà.</span><button class="button button-plain" id="clear" type="button">Xóa dữ liệu đã lưu</button></footer>
+      <footer><span class="footer-brand">chiađiện.</span><span>Minh bạch số điện. Nhẹ chuyện tiền nhà.</span><button class="button button-plain" id="clear" type="button">Xóa bản nháp</button></footer>
     </main>
   </body>
 </html>
