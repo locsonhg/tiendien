@@ -1,4 +1,4 @@
-import { calculate, resolveHouseUsage, TIERS, VAT } from "./calculator.mjs";
+import { calculate, resolveHouseUsage, resolveVatRate, TIERS } from "./calculator.mjs";
 
 export const SPREADSHEET_ID = "1CAjPz8jYCXYy3fXKOihrSJ_iLyJjigI0Qo7MzB-cBxc";
 export const SPREADSHEET_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/edit`;
@@ -40,6 +40,7 @@ export function buildReport(inputs) {
   const a = usageFor("A");
   const b = usageFor("B");
   const meter = reading("meter", true);
+  const vat = resolveVatRate(inputs.vatPercent);
   return {
     version: 1,
     period: inputs.period,
@@ -53,8 +54,8 @@ export function buildReport(inputs) {
       previousB: modes.B === "readings" ? String(Number(inputs.previousB)) : "",
       currentB: modes.B === "readings" ? String(Number(inputs.currentB)) : "",
     },
-    tariff: { households: 2, vat: VAT, tiers: TIERS.map(({ capacity, price }) => ({ capacity: Number.isFinite(capacity) ? capacity : null, price })) },
-    result: calculate(a, b, meter),
+    tariff: { households: 1, vat, tiers: TIERS.map(({ capacity, price }) => ({ capacity: Number.isFinite(capacity) ? capacity : null, price })) },
+    result: calculate(a, b, meter, vat),
   };
 }
 

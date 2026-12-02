@@ -19,13 +19,26 @@ async function loginCookie(origin) {
 
 test("reports store complete independent inputs, VAT and tariff snapshots", () => {
   const report = buildReport(inputs);
-  assert.equal(report.result.total, 589896);
+  assert.equal(report.result.total, 640051);
+  assert.equal(report.tariff.households, 1);
   assert.equal(report.tariff.vat, .08);
-  assert.equal(report.tariff.tiers[5].capacity, null);
+  assert.deepEqual(report.tariff.tiers, [
+    { capacity: 100, price: 1901 },
+    { capacity: 100, price: 2289 },
+    { capacity: 200, price: 2894 },
+    { capacity: 300, price: 3456 },
+    { capacity: null, price: 3844 },
+  ]);
   assert.equal(report.inputs.period, report.period);
   assert.notEqual(report.inputs, inputs);
   assert.equal(buildReport({ ...inputs, meter: "" }).result.hasMeter, false);
   assert.equal(buildReport({ ...inputs, usageA: "0", usageB: "0", meter: "" }).result.total, 0);
+  const customVatReport = buildReport({ ...inputs, vatPercent: "10" });
+  assert.equal(customVatReport.tariff.vat, .1);
+  assert.equal(customVatReport.result.total, 651904);
+  for (const vatPercent of ["", "-1", "101", "8.001", "0x10", null]) {
+    assert.throws(() => buildReport({ ...inputs, vatPercent }), /VAT/);
+  }
 });
 
 test("reports reject blank readings, bad periods and inconsistent meters", () => {
@@ -46,7 +59,7 @@ test("server recomputes usage from readings instead of trusting a submitted tota
   assert.equal(report.inputs.previousA, "1150");
   assert.equal(report.inputs.currentB, "2145");
   assert.equal(report.inputs.modeA, "readings");
-  assert.equal(report.result.total, 260766);
+  assert.equal(report.result.total, 257223);
 });
 
 test("each household can choose its own input mode; old reports remain direct entry", () => {
@@ -58,7 +71,7 @@ test("each household can choose its own input mode; old reports remain direct en
   assert.equal(report.inputs.modeB, "direct");
   assert.equal(report.inputs.previousB, "");
   assert.equal(report.inputs.currentB, "");
-  assert.equal(report.result.total, 589896);
+  assert.equal(report.result.total, 640051);
   const legacy = buildReport(inputs);
   assert.equal(legacy.inputs.modeA, "direct");
   assert.equal(legacy.inputs.previousA, "");
@@ -155,11 +168,14 @@ async function mockScript() {
 test("Apps Script authenticates, stores a month, reads it back and rejects stale overwrites", async () => {
   const mock = await mockScript();
   assert.equal(mock.request({ token: "wrong", action: "list" }).code, "AUTH");
-  const report = buildReport(inputs);
+  const report = buildReport({ ...inputs, vatPercent: "10" });
   const saved = mock.request({ action: "save", report, expectedRevision: null });
   assert.equal(saved.ok, true);
   assert.equal(mock.rows.length, 2);
-  assert.equal(mock.request({ action: "list" }).data.reports[0].result.total, 589896);
+  const [restored] = mock.request({ action: "list" }).data.reports;
+  assert.equal(restored.result.total, 651904);
+  assert.equal(restored.tariff.vat, .1);
+  assert.equal(mock.rows[1][10], .1);
   assert.equal(mock.request({ action: "save", report, expectedRevision: null }).code, "CONFLICT");
   const updated = mock.request({
     action: "save", report: buildReport({ ...inputs, nameA: "=IMPORTXML(\"bad\")" }),
@@ -171,6 +187,40 @@ test("Apps Script authenticates, stores a month, reads it back and rejects stale
   assert.notEqual(updated.data.report.revision, saved.data.report.revision);
   mock.rows[1][21] = "broken json";
   assert.equal(mock.request({ action: "list" }).ok, false);
+});
+
+test("Apps Script reads saved six-tier reports alongside new five-tier reports", async () => {
+  const mock = await mockScript();
+  const oldReport = buildReport(inputs);
+  oldReport.tariff.households = 2;
+  oldReport.tariff.tiers = [
+    { capacity: 100, price: 1984 }, { capacity: 100, price: 2050 },
+    { capacity: 200, price: 2380 }, { capacity: 200, price: 2998 },
+    { capacity: 200, price: 3350 }, { capacity: null, price: 3460 },
+  ];
+  const allocations = [[50, 50, 0], [50, 50, 0], [0, 50, 10], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  oldReport.result = {
+    ...oldReport.result,
+    rows: oldReport.tariff.tiers.map(({ capacity, price }, index) => {
+      const [a, b, loss] = allocations[index];
+      return { tier: index + 1, capacity, price, a, b, loss };
+    }),
+    costs: [201700, 320700], subtotal: 546200, lossCost: 23800,
+    tax: 43696, total: 589896, aTotal: 230688, bTotal: 359208,
+  };
+  const saved = mock.request({ action: "save", report: oldReport, expectedRevision: null });
+  assert.equal(saved.ok, true);
+
+  const newReport = buildReport({ ...inputs, period: "2026-11" });
+  const mismatched = structuredClone(newReport);
+  mismatched.result.rows.push(oldReport.result.rows[5]);
+  assert.equal(mock.request({ action: "save", report: mismatched, expectedRevision: null }).ok, false);
+  assert.equal(mock.request({ action: "save", report: newReport, expectedRevision: null }).ok, true);
+
+  const { reports } = mock.request({ action: "list" }).data;
+  assert.equal(reports.length, 2);
+  assert.deepEqual(reports.find(({ period }) => period === oldReport.period), saved.data.report);
+  assert.equal(reports.find(({ period }) => period === newReport.period).result.rows.length, 5);
 });
 
 test("Apps Script distinguishes missing total meter from zero loss", async () => {
@@ -189,7 +239,7 @@ test("current Apps Script stores and restores meter inputs without a schema chan
   assert.equal(mock.request({ action: "save", report, expectedRevision: null }).ok, true);
   const restored = mock.request({ action: "list" }).data.reports[0];
   assert.deepEqual(restored.inputs, report.inputs);
-  assert.equal(restored.result.total, 589896);
+  assert.equal(restored.result.total, 640051);
 });
 test("delete requests require an exact month and nonempty revision", () => {
   assert.deepEqual(validateDeleteRequest({ period: "2026-10", expectedRevision: "rev1" }), { period: "2026-10", expectedRevision: "rev1" });

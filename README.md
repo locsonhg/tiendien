@@ -31,19 +31,21 @@ Mo http://localhost:3000. Chay kiem thu bang `npm test`.
 
 ## Quy tac
 
-- Bieu gia theo anh nguoi dung cung cap; khong tuyen bo la gia hien hanh.
-- Dinh muc hai ho: 100, 100, 200, 200, 200 kWh, sau do khong gioi han.
-- Don gia: 1984, 2050, 2380, 2998, 3350, 3460 dong/kWh.
+- Phep tinh moi dung bieu gia dien sinh hoat 5 bac theo Quyet dinh 2892/QD-BCT, co hieu luc tu 01/11/2026.
+- Hai nha dung chung mot dinh muc. Bon bac dau lan luot co 100, 100, 200 va 300 kWh. Phan vuot 700 kWh vao bac 5.
+- Don gia tung bac lan luot la 1.901, 2.289, 2.894, 3.456 va 3.844 dong/kWh, chua VAT.
 - Chia deu tung bac, chuyen phan chua dung het cho ho con lai.
 - Dien chenh lech = cong to tong - tong hai ho. Tinh tien phan nay sau dien rieng, chia doi tien.
-- VAT 8% ap dung cho ca dien rieng va chenh lech.
+- VAT mac dinh 8%, co the doi theo hoa don. Trinh duyet ghi nho muc moi nhat da nhap; moi bao cao luu thue suat da dung khi tinh.
 - Lam tron tong va phan A den dong; phan B la tong tru A de khop tong (chenh lech lam tron toi da 1 dong).
 - Neu khong nhap cong to tong, chi tinh dien hai ho, chua tinh chenh lech.
 - Ban nhap luu trong localStorage. Bao cao duoc gui len Google Sheets qua server khi bam Luu.
   Font Google la tai nguyen ngoai, co font du phong.
 - Cong to tong va hai cong to phu phai do cung ky. Ket qua la du tinh, khong doi soat hoa don EVN thuc te.
 
-Sua bieu gia tai `calculator.mjs`. Dinh muc hai ho can duoc ap dung thuc te tren hop dong/hoa don.
+Sua bieu gia tai `calculator.mjs`. Doi chieu dinh muc chung voi hop dong hoac hoa don.
+
+Cap nhat ban trien khai Apps Script tu `google-apps-script/Code.gs` truoc khi trien khai web voi bieu gia moi. Ban Apps Script moi doc duoc bao cao 6 bac da luu va luu duoc bao cao 5 bac. Giu nguyen URL `/exec` va token, khong can chay lai `setup`.
 
 ## Luu bao cao Google Sheets
 

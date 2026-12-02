@@ -44,8 +44,8 @@ function json_(value) {
 function validateReport_(r) {
   if (!r || r.version !== 1 || !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(r.period) ||
       !r.inputs || r.inputs.period !== r.period || !r.tariff || !r.result ||
-      !Array.isArray(r.tariff.tiers) || r.tariff.tiers.length !== 6 ||
-      !Array.isArray(r.result.rows) || r.result.rows.length !== 6) {
+      !Array.isArray(r.tariff.tiers) || ![5, 6].includes(r.tariff.tiers.length) ||
+      !Array.isArray(r.result.rows) || r.result.rows.length !== r.tariff.tiers.length) {
     throw new Error("Dữ liệu báo cáo không hợp lệ.");
   }
   ["total", "aTotal", "bTotal"].forEach(function (key) {

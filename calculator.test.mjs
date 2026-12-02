@@ -1,15 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculate, electricityCost, billDetails, resolveHouseUsage, TIERS } from "./calculator.mjs";
+import { calculate, electricityCost, billDetails, resolveHouseUsage, resolveVatRate } from "./calculator.mjs";
 
 test("agreed example includes loss and 8% VAT", () => {
   const r = calculate(100, 150, 260);
-  assert.deepEqual(r.costs, [201700, 320700]);
-  assert.equal(r.lossCost, 23800);
-  assert.equal(r.aTotal, 230688);
-  assert.equal(r.bTotal, 359208);
-  assert.equal(r.total, 589896);
-  assert.deepEqual(r.rows.map(({ a, b, loss }) => [a, b, loss]), [[50, 50, 0], [50, 50, 0], [0, 50, 10], [0, 0, 0], [0, 0, 0], [0, 0, 0]]);
+  assert.deepEqual(r.costs, [209500, 354200]);
+  assert.equal(r.lossCost, 28940);
+  assert.equal(r.aTotal, 241888);
+  assert.equal(r.bTotal, 398163);
+  assert.equal(r.total, 640051);
+  assert.deepEqual(r.rows.map(({ a, b, loss }) => [a, b, loss]), [[50, 50, 0], [50, 50, 0], [0, 50, 10], [0, 0, 0], [0, 0, 0]]);
 });
 
 test("unused low-tier capacity transfers to the other household", () => {
@@ -19,16 +19,25 @@ test("unused low-tier capacity transfers to the other household", () => {
   assert.equal(r.hasMeter, false);
 });
 
+test("a custom VAT rate applies to private electricity and the shared difference", () => {
+  const result = calculate(100, 150, 260, resolveVatRate("10"));
+  assert.equal(result.total, 651904);
+  assert.equal(result.aTotal, 246367);
+  assert.equal(result.bTotal, 405537);
+  assert.equal(calculate(100, 150, 260, resolveVatRate("0")).total, result.subtotal);
+  assert.equal(resolveVatRate("8.5"), .085);
+});
+
 test("loss crosses tiers after private consumption", () => {
-  const r = calculate(50, 45, 210);
-  assert.deepEqual(r.rows.slice(0, 3).map(({ loss }) => loss), [5, 100, 10]);
-  assert.equal(r.lossCost, 5 * 1984 + 100 * 2050 + 10 * 2380);
+  const r = calculate(45, 50, 210);
+  assert.deepEqual(r.rows.map(({ loss }) => loss), [5, 100, 10, 0, 0]);
+  assert.equal(r.lossCost, 5 * 1901 + 100 * 2289 + 10 * 2894);
 });
 
 test("zero usage and loss-only bills", () => {
   assert.equal(calculate(0, 0).total, 0);
   const r = calculate(0, 0, 100);
-  assert.equal(r.aTotal, 107136);
+  assert.equal(r.aTotal, 102654);
   assert.equal(r.aTotal, r.bTotal);
   assert.equal(calculate(0, 200).aTotal, 0);
 });
@@ -40,15 +49,18 @@ test("invalid and inconsistent readings are rejected", () => {
   assert.throws(() => electricityCost(-1));
 });
 
-test("each tier boundary prices correctly", () => {
-  let boundary = 0;
-  let cost = 0;
-  for (const tier of TIERS.slice(0, -1)) {
-    boundary += tier.capacity;
-    cost += tier.capacity * tier.price;
+test("each shared-allowance tier boundary prices correctly", () => {
+  for (const [boundary, cost, currentPrice, nextPrice] of [
+    [100, 190100, 1901, 2289],
+    [200, 419000, 2289, 2894],
+    [400, 997800, 2894, 3456],
+    [700, 2034600, 3456, 3844],
+  ]) {
+    assert.equal(electricityCost(boundary - 1), cost - currentPrice);
     assert.equal(electricityCost(boundary), cost);
+    assert.equal(electricityCost(boundary + 1), cost + nextPrice);
   }
-  assert.equal(electricityCost(1000), cost + 200 * 3460);
+  assert.equal(electricityCost(1000), 2034600 + 300 * 3844);
 });
 
 test("fractional readings preserve allocations and reconcile rounded totals", () => {
@@ -69,14 +81,14 @@ test("fractional readings preserve allocations and reconcile rounded totals", ()
 test("per-tier prices match the user's 45/65 kWh example with 11 kWh difference", () => {
   const result = calculate(45, 65, 121);
   const details = billDetails(result);
-  assert.deepEqual(details.tiers[0], { aCost: 89280, bCost: 109120, lossCost: 0 });
-  assert.deepEqual(details.tiers[1], { aCost: 0, bCost: 20500, lossCost: 22550 });
-  assert.equal(details.lossShare, 11275);
-  assert.equal(details.aTaxAndRounding, 8044);
-  assert.equal(details.bTaxAndRounding, 11272);
-  assert.equal(result.aTotal, 108599);
-  assert.equal(result.bTotal, 152167);
-  assert.equal(result.total, 260766);
+  assert.deepEqual(details.tiers[0], { aCost: 85545, bCost: 104555, lossCost: 0 });
+  assert.deepEqual(details.tiers[1], { aCost: 0, bCost: 22890, lossCost: 25179 });
+  assert.equal(details.lossShare, 12589.5);
+  assert.equal(details.aTaxAndRounding, 7850.5);
+  assert.equal(details.bTaxAndRounding, 11203.5);
+  assert.equal(result.aTotal, 105985);
+  assert.equal(result.bTotal, 151238);
+  assert.equal(result.total, 257223);
 });
 
 test("tier money preserves fractional amounts and reconciles each final payment", () => {

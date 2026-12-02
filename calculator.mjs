@@ -1,12 +1,21 @@
+// Both households share one residential allowance.
 export const TIERS = [
-  { capacity: 100, price: 1984 },
-  { capacity: 100, price: 2050 },
-  { capacity: 200, price: 2380 },
-  { capacity: 200, price: 2998 },
-  { capacity: 200, price: 3350 },
-  { capacity: Infinity, price: 3460 },
+  { capacity: 100, price: 1901 },
+  { capacity: 100, price: 2289 },
+  { capacity: 200, price: 2894 },
+  { capacity: 300, price: 3456 },
+  { capacity: Infinity, price: 3844 },
 ];
-export const VAT = 0.08;
+export const DEFAULT_VAT_PERCENT = 8;
+
+export function resolveVatRate(percent = DEFAULT_VAT_PERCENT) {
+  const value = typeof percent === "string" && /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(percent.trim())
+    ? Number(percent) : percent;
+  if (!Number.isFinite(value) || value < 0 || value > 100 || Number(value.toFixed(2)) !== value) {
+    throw new Error("VAT phải từ 0% đến 100%, tối đa 2 chữ số thập phân.");
+  }
+  return value / 100;
+}
 
 export function resolveHouseUsage({ mode = "direct", usage, previous, current }) {
   const invalid = (message, field, code = "INVALID") => {
@@ -67,7 +76,10 @@ export function electricityCost(kwh) {
   }, 0);
 }
 
-export function calculate(a, b, meter = null) {
+export function calculate(a, b, meter = null, vat = DEFAULT_VAT_PERCENT / 100) {
+  if (!Number.isFinite(vat) || vat < 0 || vat > 1) {
+    throw new Error("Thuế suất VAT không hợp lệ.");
+  }
   for (const value of [a, b, ...(meter === null ? [] : [meter])]) {
     if (!Number.isFinite(value) || value < 0 || value > 1e9) {
       throw new Error("Số điện phải từ 0 đến 1.000.000.000 kWh.");
@@ -104,8 +116,8 @@ export function calculate(a, b, meter = null) {
   });
   const subtotal = electricityCost(totalKwh);
   const lossCost = Math.max(0, subtotal - costs[0] - costs[1]);
-  const total = Math.round(subtotal * (1 + VAT));
-  const aTotal = Math.round((costs[0] + lossCost / 2) * (1 + VAT));
+  const total = Math.round(subtotal * (1 + vat));
+  const aTotal = Math.round((costs[0] + lossCost / 2) * (1 + vat));
   return {
     rows, costs, subtotal, lossCost, total, aTotal, bTotal: total - aTotal,
     tax: total - subtotal, lossKwh: Math.max(0, totalKwh - sum), totalKwh,

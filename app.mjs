@@ -1,9 +1,12 @@
-import { calculate, billDetails, resolveHouseUsage, TIERS } from "./calculator.mjs";
+import { calculate, billDetails, resolveHouseUsage, resolveVatRate, TIERS, DEFAULT_VAT_PERCENT } from "./calculator.mjs";
 
 const $ = (id) => document.getElementById(id);
 const fields = ["period", "note", "nameA", "nameB", "usageA", "usageB", "meter",
   "modeA", "previousA", "currentA", "modeB", "previousB", "currentB"];
 const storageKey = "chia-dien-v1";
+const vatStorageKey = "chia-dien-vat-percent";
+const vatInput = $("vat-percent");
+let preferredVat = String(DEFAULT_VAT_PERCENT);
 let reports = [];
 let viewedReport = null;
 let connected = false;
@@ -17,6 +20,14 @@ const kwh = (value) => `${number.format(value)} kWh`;
 const now = new Date();
 $("period").value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 try {
+  const savedVat = localStorage.getItem(vatStorageKey);
+  if (savedVat !== null) {
+    resolveVatRate(savedVat);
+    preferredVat = String(Number(savedVat));
+  }
+} catch { /* Keep the default if storage or the saved value is invalid. */ }
+vatInput.value = preferredVat;
+try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
   if (saved && typeof saved === "object") {
     fields.forEach((key) => {
@@ -27,57 +38,100 @@ try {
 
 function renderRows(result, tiers = TIERS) {
   const details = result ? billDetails(result) : null;
-  $("tier-rows").replaceChildren(...tiers.map((tier, index) => {
+  const names = [$("result-name-a").textContent, $("result-name-b").textContent];
+  const rows = tiers.flatMap((tier, index) => {
+    const usage = result?.rows[index];
+    const hasUsage = !!usage && usage.a + usage.b + usage.loss > 0;
+    const limited = tier.capacity !== null && Number.isFinite(tier.capacity);
     const row = document.createElement("tr");
+    row.className = hasUsage ? "tier-row active-tier" : "tier-row unused-tier";
+    row.setAttribute("role", "row");
     const values = [
-      `Bậc ${index + 1}`,
-      tier.capacity !== null && Number.isFinite(tier.capacity) ? `${tier.capacity} kWh` : "Không giới hạn",
-      money(tier.price),
-      result ? kwh(result.rows[index].a) : "—",
-      result ? kwh(result.rows[index].b) : "—",
-      result ? kwh(result.rows[index].loss) : "—",
+      ["", `Bậc ${index + 1}`],
+      ["", limited ? kwh(tier.capacity) : "Không giới hạn"],
+      ["", `${money(tier.price)}/kWh`],
+      [names[0], usage ? kwh(usage.a) : "—", details?.tiers[index].aCost],
+      [names[1], usage ? kwh(usage.b) : "—", details?.tiers[index].bCost],
+      ["Chênh lệch công tơ", result?.hasMeter ? kwh(usage.loss) : "—", result?.hasMeter ? details.tiers[index].lossCost : undefined],
     ];
-    values.forEach((value, column) => {
+    values.forEach(([label, value, cost], column) => {
       const cell = document.createElement(column === 0 ? "th" : "td");
       if (column === 0) cell.scope = "row";
-      cell.textContent = value;
-      if (column >= 3 && details) {
+      cell.setAttribute("role", column === 0 ? "rowheader" : "cell");
+      if (column >= 3) {
+        const mobileLabel = document.createElement("span");
+        mobileLabel.className = "tier-mobile-label";
+        mobileLabel.setAttribute("aria-hidden", "true");
+        mobileLabel.textContent = label;
+        cell.append(mobileLabel);
+      }
+      const quantity = document.createElement("span");
+      quantity.className = "tier-quantity";
+      quantity.textContent = value;
+      cell.append(quantity);
+      if (cost !== undefined) {
         const amount = document.createElement("strong");
         amount.className = "tier-amount";
-        const key = ["aCost", "bCost", "lossCost"][column - 3];
-        amount.textContent = column === 5 && !result.hasMeter ? "Chưa tính" : detailMoney(details.tiers[index][key]);
-        amount.setAttribute("aria-label", `${amount.textContent}, trước VAT`);
+        amount.textContent = detailMoney(cost);
         cell.append(amount);
       }
       row.append(cell);
     });
-    if (result && result.rows[index].a + result.rows[index].b + result.rows[index].loss > 0) {
-      row.classList.add("active-tier");
-    }
-    return row;
-  }));
+    if (!usage || !limited) return [row];
+    const half = tier.capacity / 2;
+    const recipient = usage.a > usage.b ? 0 : 1;
+    const transfer = Math.max(usage.a, usage.b) - half;
+    if (transfer < 0.005) return [row];
+
+    row.classList.add("has-transfer");
+    const note = document.createElement("tr");
+    note.className = "tier-transfer";
+    note.setAttribute("role", "row");
+    const cell = document.createElement("td");
+    cell.colSpan = values.length;
+    cell.setAttribute("role", "cell");
+    cell.textContent = `Chia ${kwh(tier.capacity)} của bậc này, mỗi nhà được ${kwh(half)} ban đầu. ${kwh(transfer)} còn dư của ${names[1 - recipient]} được chuyển sang ${names[recipient]}.`;
+    note.append(cell);
+    return [row, note];
+  });
+  $("tier-rows").replaceChildren(...rows);
+  const activeCount = $("tier-rows").querySelectorAll(".active-tier").length;
+  $("tier-empty").hidden = activeCount > 0;
+  $("tier-empty").textContent = result ? "Kỳ này chưa phát sinh điện ở bậc nào." : "Nhập số điện để xem các bậc phát sinh trong kỳ.";
+  const toggle = $("tier-toggle");
+  toggle.hidden = activeCount === tiers.length;
+  if (toggle.hidden) toggle.setAttribute("aria-expanded", "false");
+  updateTierVisibility(tiers.length);
+}
+
+function updateTierVisibility(tierCount) {
+  const table = $("tier-table");
+  const toggle = $("tier-toggle");
+  const expanded = toggle.getAttribute("aria-expanded") === "true";
+  table.classList.toggle("show-all-tiers", expanded);
+  table.classList.toggle("no-visible-tiers", !expanded && !table.querySelector(".active-tier"));
+  toggle.textContent = expanded ? "Chỉ hiện bậc có sử dụng" : `Hiện đủ ${tierCount} bậc`;
 }
 
 function clearResult() {
-  ["total", "a-total", "b-total", "private-cost", "loss-cost", "tax", "sum-a", "sum-b", "sum-loss",
-    "tier-cost-a", "tier-cost-b", "tier-cost-loss", "tier-share-a", "tier-share-b",
-    "tier-vat-a", "tier-vat-b", "tier-pay-a", "tier-pay-b", "tier-pay-total"].forEach((id) => $(id).textContent = "—");
-  $("tier-share-note").textContent = "—";
-  $("loss-kwh").textContent = "";
+  ["total", "a-total", "b-total"].forEach((id) => $(id).textContent = "—");
+  $("usage-summary-a").textContent = $("usage-summary-b").textContent = "";
+  $("payment-detail").hidden = true;
+  $("result-vat").hidden = true;
   $("result-caption").textContent = "Nhập số điện của hai nhà để bắt đầu.";
-  $("reconcile").textContent = "Tiền mỗi nhà đã bao gồm ½ tiền chênh lệch và VAT.";
   renderRows(null);
 }
 
-function update(showMissing = false) {
+function update(showMissing = false, rememberVat = false) {
   viewedReport = null;
   $("saved-view").hidden = true;
+  $("tariff-allowance").textContent = "1 định mức chung";
   const nameA = $("nameA").value.trim() || "Nhà A";
   const nameB = $("nameB").value.trim() || "Nhà B";
-  $("result-name-a").textContent = $("table-name-a").textContent = nameA;
-  $("result-name-b").textContent = $("table-name-b").textContent = nameB;
+  $("result-name-a").textContent = $("table-name-a").textContent = $("payment-name-a").textContent = nameA;
+  $("result-name-b").textContent = $("table-name-b").textContent = $("payment-name-b").textContent = nameB;
   $("error").hidden = true;
-  for (const key of ["usageA", "usageB", "meter", "previousA", "currentA", "previousB", "currentB"]) {
+  for (const key of ["usageA", "usageB", "meter", "previousA", "currentA", "previousB", "currentB", "vat-percent"]) {
     $(key).removeAttribute("aria-invalid");
   }
   const usage = {};
@@ -114,6 +168,21 @@ function update(showMissing = false) {
   try {
     localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(fields.map((key) => [key, $(key).value]))));
   } catch { /* Calculation works without persistent storage. */ }
+  let vat;
+  try {
+    vat = resolveVatRate(vatInput.value);
+  } catch (error) {
+    clearResult();
+    $("error").textContent = error.message;
+    $("error").hidden = false;
+    vatInput.setAttribute("aria-invalid", "true");
+    if (showMissing) vatInput.focus();
+    return;
+  }
+  if (rememberVat) {
+    preferredVat = String(Number(vatInput.value));
+    try { localStorage.setItem(vatStorageKey, preferredVat); } catch { /* Use this rate for the current session. */ }
+  }
   if (errors.length) {
     clearResult();
     const issue = errors.find(({ error }) => error.code !== "MISSING") || errors[0];
@@ -129,8 +198,9 @@ function update(showMissing = false) {
   try {
     const a = usage.A;
     const b = usage.B;
-    const result = calculate(a, b, $("meter").value === "" ? null : Number($("meter").value));
-    displayResult(result, a, b);
+    const result = calculate(a, b, $("meter").value === "" ? null : Number($("meter").value), vat);
+    displayResult(result, a, b, vat);
+    return true;
   } catch (error) {
     clearResult();
     $("error").textContent = error.message;
@@ -139,37 +209,49 @@ function update(showMissing = false) {
   }
 }
 
-function displayResult(result, a, b, tiers = TIERS) {
-    const details = billDetails(result);
-    $("total").textContent = number.format(result.total);
-    $("a-total").textContent = money(result.aTotal);
-    $("b-total").textContent = money(result.bTotal);
-    $("private-cost").textContent = money(result.costs[0] + result.costs[1]);
-    $("loss-cost").textContent = money(result.lossCost);
-    $("loss-kwh").textContent = `(${kwh(result.lossKwh)})`;
-    $("tax").textContent = money(result.total - Math.round(result.subtotal));
-    $("sum-a").textContent = kwh(a);
-    $("sum-b").textContent = kwh(b);
-    $("sum-loss").textContent = kwh(result.lossKwh);
-    $("tier-cost-a").textContent = detailMoney(result.costs[0]);
-    $("tier-cost-b").textContent = detailMoney(result.costs[1]);
-    $("tier-cost-loss").textContent = result.hasMeter ? detailMoney(result.lossCost) : "Chưa tính";
-    $("tier-share-a").textContent = $("tier-share-b").textContent = result.hasMeter ? detailMoney(details.lossShare) : "Chưa tính";
-    $("tier-share-note").textContent = result.hasMeter ? "Mỗi nhà chịu 50%" : "Chưa có công tơ tổng";
-    $("tier-vat-a").textContent = detailMoney(details.aTaxAndRounding);
-    $("tier-vat-b").textContent = detailMoney(details.bTaxAndRounding);
-    $("tier-pay-a").textContent = money(result.aTotal);
-    $("tier-pay-b").textContent = money(result.bTotal);
-    $("tier-pay-total").textContent = money(result.total);
-    $("result-caption").textContent = `${kwh(result.totalKwh)} · Đã bao gồm VAT 8%`;
-    $("reconcile").textContent = result.hasMeter
-      ? "✓ Tổng hai nhà khớp tổng tính toán. Đã chia chênh lệch và VAT; làm tròn đến đồng."
-      : "Chưa có công tơ tổng: chưa tính điện chênh lệch. Tổng đã bao gồm VAT.";
-    renderRows(result, tiers);
+function displayResult(result, a, b, vat, tiers = TIERS) {
+  const details = billDetails(result);
+  const vatLabel = `VAT ${number.format(vat * 100)}%`;
+  $("result-vat").textContent = `Gồm ${vatLabel}`;
+  $("result-vat").hidden = false;
+  $("tier-vat-label-a").textContent = $("tier-vat-label-b").textContent = `${vatLabel} và làm tròn`;
+  $("total").textContent = money(result.total);
+  $("a-total").textContent = money(result.aTotal);
+  $("b-total").textContent = money(result.bTotal);
+  $("usage-summary-a").textContent = kwh(a);
+  $("usage-summary-b").textContent = kwh(b);
+  $("result-caption").textContent = result.hasMeter
+    ? `Công tơ tổng ghi ${kwh(result.totalKwh)}.`
+    : "Đang tính theo điện riêng vì chưa có số công tơ tổng.";
+  $("payment-detail").hidden = false;
+  $("tier-cost-a").textContent = detailMoney(result.costs[0]);
+  $("tier-cost-b").textContent = detailMoney(result.costs[1]);
+  $("tier-share-a").textContent = $("tier-share-b").textContent = result.hasMeter ? detailMoney(details.lossShare) : "Chưa tính";
+  $("tier-vat-a").textContent = detailMoney(details.aTaxAndRounding);
+  $("tier-vat-b").textContent = detailMoney(details.bTaxAndRounding);
+  $("meter-equation").textContent = result.hasMeter
+    ? `Công tơ tổng trừ điện hai nhà: ${number.format(result.totalKwh)} − ${number.format(a)} − ${number.format(b)} = ${kwh(result.lossKwh)}.`
+    : "Nhập số điện công tơ tổng để tính khoản chênh lệch.";
+  $("meter-charge").hidden = !result.hasMeter || result.lossKwh === 0;
+  $("meter-charge").textContent = `Tiền chênh lệch trước VAT là ${detailMoney(result.lossCost)}. Mỗi nhà chịu ${detailMoney(details.lossShare)}.`;
+  renderRows(result, tiers);
 }
 
-$("calculator").addEventListener("submit", (event) => { event.preventDefault(); update(true); });
-$("calculator").addEventListener("input", () => update());
+function showResult() {
+  $("result").focus({ preventScroll: true });
+  $("result").scrollIntoView({ block: "start" });
+}
+
+$("tier-toggle").addEventListener("click", (event) => {
+  const toggle = event.currentTarget;
+  toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
+  updateTierVisibility($("tier-rows").querySelectorAll(".tier-row").length);
+});
+$("calculator").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (update(true)) showResult();
+});
+$("calculator").addEventListener("input", (event) => update(false, event.target === vatInput));
 $("example").addEventListener("click", () => {
   for (const house of ["A", "B"]) {
     $(`mode${house}`).value = "direct";
@@ -180,11 +262,12 @@ $("example").addEventListener("click", () => {
   $("usageA").value = "100";
   $("usageB").value = "150";
   $("meter").value = "260";
-  update();
+  if (update()) showResult();
 });
 $("clear").addEventListener("click", () => {
   if (!window.confirm("Xóa thông tin hai nhà và số điện đã lưu trên máy này?")) return;
   $("calculator").reset();
+  vatInput.value = preferredVat;
   $("period").value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   update();
   try { localStorage.removeItem(storageKey); } catch { /* Storage is optional. */ }
@@ -274,12 +357,15 @@ function acceptReports(incoming) {
 
 function openReport(report) {
   fields.forEach((key) => $(key).value = report.inputs[key] ?? (key.startsWith("mode") ? "direct" : ""));
+  const vat = report.tariff.vat ?? resolveVatRate();
+  vatInput.value = String(Number((vat * 100).toFixed(2)));
   update();
-  displayResult(report.result, Number(report.inputs.usageA), Number(report.inputs.usageB), report.tariff.tiers);
+  displayResult(report.result, Number(report.inputs.usageA), Number(report.inputs.usageB), vat, report.tariff.tiers);
+  if (report.tariff.households === 2) $("tariff-allowance").textContent = "Định mức 2 hộ (bản lưu)";
   viewedReport = report;
   $("saved-view").hidden = false;
   $("saved-view").textContent = `Đang xem bản đã lưu tháng ${formatPeriod(report.period)} · ${new Date(report.updatedAt).toLocaleString("vi-VN")}. Sửa ô nhập sẽ tạo bản nháp; bấm lưu và xác nhận để cập nhật.`;
-  $("input-title").scrollIntoView({ block: "start" });
+  showResult();
   message(`Đã mở tháng ${formatPeriod(report.period)} theo số liệu đã chốt. Có thể dùng “In kết quả” để in báo cáo tháng này.`);
 }
 
@@ -372,6 +458,7 @@ $("save-report").addEventListener("click", async () => {
   update(true);
   if (!$("error").hidden || !$("usageA").value || !$("usageB").value) return;
   const inputs = Object.fromEntries(fields.map((key) => [key, $(key).value]));
+  inputs.vatPercent = vatInput.value;
   if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(inputs.period)) {
     message("Vui lòng chọn kỳ tháng trước khi lưu.", true);
     $("period").focus();
